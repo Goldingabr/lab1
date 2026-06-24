@@ -58,6 +58,7 @@ namespace DateTask
 
         private bool IsValidDate(uint y, uint m, uint d)
         {
+            if (y == 0) return false;           // Запрещаем год 0
             if (m < 1 || m > 12) return false;
             if (d < 1 || d > DaysInMonth(y, m)) return false;
             return true;
@@ -98,8 +99,20 @@ namespace DateTask
 
         public Date SubtractDays(uint days)
         {
+            if (days == 0)
+                return this;
+
+            // Проверка: хватит ли дней от 1 января 1 года
+            long totalDaysAvailable = CalculateTotalDaysFromYear1(this);
+            if (days > (ulong)totalDaysAvailable)
+            {
+                throw new ArgumentException(
+                    $"Невозможно вычесть {days} дней — результат будет раньше 01.01.0001");
+            }
+
             uint y = year, m = month, d = day;
             long diff = (long)d - days;
+
             while (diff <= 0)
             {
                 if (m == 1)
@@ -108,18 +121,44 @@ namespace DateTask
                     y--;
                 }
                 else
+                {
                     m--;
+                }
                 diff += DaysInMonth(y, m);
             }
+
             return new Date(y, m, (uint)diff);
+        }
+
+        // Вспомогательный метод — количество дней от 01.01.0001 до текущей даты (не включая саму дату)
+        private static long CalculateTotalDaysFromYear1(Date date)
+        {
+            long total = 0;
+
+            // Полные годы до текущего
+            for (uint y = 1; y < date.year; y++)
+            {
+                total += IsLeapYear(y) ? 366L : 365L;
+            }
+
+            // Полные месяцы в текущем году
+            for (uint m = 1; m < date.month; m++)
+            {
+                total += DaysInMonth(date.year, m);
+            }
+
+            total += date.day - 1; // дни в текущем месяце
+            return total;
         }
 
         public uint DaysBetween(Date other)
         {
             if (other is null) throw new ArgumentNullException(nameof(other));
+
             Date start = this < other ? this : other;
             Date end = this < other ? other : this;
             uint count = 0;
+
             while (start < end)
             {
                 start = start.AddDays(1);
@@ -168,6 +207,7 @@ namespace DateTask
                 uint m = uint.Parse(Console.ReadLine());
                 Console.Write("Введите день: ");
                 uint d = uint.Parse(Console.ReadLine());
+
                 Date date = new Date(y, m, d);
                 Console.WriteLine($"Исходная дата: {date}");
 
@@ -191,6 +231,7 @@ namespace DateTask
                 Console.Write("День: ");
                 uint d2 = uint.Parse(Console.ReadLine());
                 Date other = new Date(y2, m2, d2);
+
                 Console.WriteLine($"Вторая дата: {other}");
                 Console.WriteLine($"Дней между датами: {date.DaysBetween(other)}");
                 Console.WriteLine($"{date} < {other} ? {date < other}");
